@@ -40,3 +40,14 @@ class LocalDocument:
     expected_chunks: int
     source_url: str
     source_updated_at: str
+
+
+@dataclass(frozen=True)
+class RemoteDocument:
+    """Vector-store metadata used to compare an uploaded document."""
+
+    article_id: int
+    file_id: str
+    content_sha256: str
+    source_url: str
+    source_updated_at: str
