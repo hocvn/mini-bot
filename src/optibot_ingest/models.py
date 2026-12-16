@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import Path
 
 
 @dataclass(frozen=True)
@@ -26,3 +27,16 @@ class Document:
     content: str
     source_url: str
     updated_at: str
+
+
+@dataclass(frozen=True)
+class LocalDocument:
+    """Persisted document and the metadata used for delta synchronization."""
+
+    article_id: int
+    filename: str
+    path: Path
+    content_sha256: str
+    expected_chunks: int
+    source_url: str
+    source_updated_at: str
