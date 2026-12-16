@@ -14,3 +14,15 @@ class Article:
     body_html: str
     html_url: str
     updated_at: str
+
+
+@dataclass(frozen=True)
+class Document:
+    """Clean Markdown ready to write and upload."""
+
+    article_id: int
+    slug: str
+    filename: str
+    content: str
+    source_url: str
+    updated_at: str
