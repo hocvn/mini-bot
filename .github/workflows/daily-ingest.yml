@@ -1,0 +1,32 @@
+name: Daily ingestion
+
+on:
+  schedule:
+    - cron: "0 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t mini-bot-ingest .
+      - run: mkdir -p data && chmod 777 data
+      - run: >-
+          docker run --rm
+          -e OPENAI_API_KEY
+          -e OPENAI_VECTOR_STORE_ID
+          -v "${{ github.workspace }}/data:/app/data"
+          mini-bot-ingest
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          OPENAI_VECTOR_STORE_ID: ${{ secrets.OPENAI_VECTOR_STORE_ID }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: last-run-report
+          path: data/last-run.json
+          if-no-files-found: warn
