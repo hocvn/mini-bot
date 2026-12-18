@@ -98,6 +98,7 @@ def _write_json(path: Path, payload: dict[str, object]) -> None:
         json.dump(payload, file, indent=2, sort_keys=True)
         file.write("\n")
         temporary_path = Path(file.name)
+    os.chmod(temporary_path, 0o644)
     os.replace(temporary_path, path)
 
 
