@@ -25,9 +25,9 @@ The command runs once and exits. Documents use Gemini File Search whitespace chu
 
 ## Daily job and evidence
 
-GitHub Actions runs `.github/workflows/daily-ingest.yml` daily at 02:00 UTC and uploads `last-run.json` as the `last-run-report` artifact. After publishing this repository, add the workflow-run URL here:
+GitHub Actions runs `.github/workflows/daily-ingest.yml` daily at 02:00 UTC and uploads `last-run.json` as the `last-run-report` artifact.
 
-`https://github.com/<owner>/<repository>/actions/workflows/daily-ingest.yml`
+- Latest run logs & artifact: https://github.com/hocvn/mini-bot/actions/runs/50253436013
 
 Configure your Google AI Studio / Gemini assistant named `OptiBot` against the job-created File Search store and use this system prompt:
 
@@ -40,4 +40,6 @@ You are OptiBot, the customer-support bot for OptiSigns.com.
 - Cite up to 3 "Article URL:" lines per reply.
 ```
 
-Ask “How do I add a YouTube video?” and save the cited response screenshot at `docs/evidence/assistant-youtube-answer.png`.
+Test with “How do I add a YouTube video?” (via Google AI Studio or `python demo_chat.py`) and see the cited response screenshot at `docs/evidence/assistant-youtube-answer.png`:
+
+![OptiBot YouTube Answer](docs/evidence/assistant-youtube-answer.png)
