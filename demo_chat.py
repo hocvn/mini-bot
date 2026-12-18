@@ -34,10 +34,18 @@ HTML_PAGE = r"""<!doctype html>
     header h1 { margin: 0; font-size: 18px; }
     header p { margin: 4px 0 0; font-size: 12px; color: #cbd5e1; word-break: break-all; }
     .messages { flex: 1; padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
-    .msg { max-width: 85%; padding: 12px 14px; border-radius: 10px; line-height: 1.5; white-space: pre-wrap; font-size: 14px; }
-    .user { align-self: flex-end; background: #2563eb; color: #fff; }
+    .msg { max-width: 85%; padding: 12px 14px; border-radius: 10px; line-height: 1.55; font-size: 14px; }
+    .user { align-self: flex-end; background: #2563eb; color: #fff; white-space: pre-wrap; }
     .bot { align-self: flex-start; background: #f1f5f9; color: #0f172a; border: 1px solid #e2e8f0; }
-    .bot a { color: #1d4ed8; }
+    .bot p { margin: 0 0 8px; }
+    .bot p:last-child { margin-bottom: 0; }
+    .bot ul, .bot ol { margin: 6px 0 8px; padding-left: 20px; }
+    .bot li { margin: 3px 0; }
+    .bot h1, .bot h2, .bot h3 { margin: 8px 0 6px; font-size: 15px; }
+    .bot code { background: #e2e8f0; padding: 1px 5px; border-radius: 4px; font-family: ui-monospace, monospace; font-size: 13px; }
+    .bot pre { background: #0f172a; color: #f8fafc; padding: 10px 12px; border-radius: 8px; overflow-x: auto; margin: 8px 0; }
+    .bot pre code { background: transparent; padding: 0; color: inherit; }
+    .bot a { color: #1d4ed8; word-break: break-word; }
     .quick { padding: 10px 20px 0; display: flex; gap: 8px; flex-wrap: wrap; }
     .quick button { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; border-radius: 999px; padding: 6px 12px; font-size: 12px; cursor: pointer; }
     form { display: flex; gap: 10px; padding: 14px 20px 20px; border-top: 1px solid #e5e7eb; margin-top: 10px; }
@@ -69,12 +77,94 @@ HTML_PAGE = r"""<!doctype html>
     const input = document.getElementById('question');
     const sendBtn = document.getElementById('sendBtn');
 
+    function escapeHtml(text) {
+      return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function formatInline(text) {
+      let out = escapeHtml(text);
+      const codeSpans = [];
+      out = out.replace(/`([^`]+)`/g, (_, code) => {
+        codeSpans.push('<code>' + code + '</code>');
+        return '\u0000CODE' + (codeSpans.length - 1) + '\u0000';
+      });
+      out = out.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+      out = out.replace(/(^|[\s(>])(https?:\/\/[^\s<)]+)/g, '$1<a href="$2" target="_blank" rel="noopener">$2</a>');
+      out = out.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+      out = out.replace(/\*([^*]+)\*/g, '<em>$1</em>');
+      out = out.replace(/\u0000CODE(\d+)\u0000/g, (_, idx) => codeSpans[Number(idx)]);
+      return out;
+    }
+
+    function renderMarkdown(md) {
+      const blocks = [];
+      const text = md.replace(/\r\n/g, '\n').replace(/```[\w-]*\n([\s\S]*?)```/g, (_, code) => {
+        blocks.push('<pre><code>' + escapeHtml(code.replace(/\n$/, '')) + '</code></pre>');
+        return '\u0000BLOCK' + (blocks.length - 1) + '\u0000';
+      });
+
+      const lines = text.split('\n');
+      const html = [];
+      let listType = null;
+
+      function closeList() {
+        if (listType) {
+          html.push('</' + listType + '>');
+          listType = null;
+        }
+      }
+
+      for (const rawLine of lines) {
+        const line = rawLine.trim();
+        if (!line) {
+          closeList();
+          continue;
+        }
+        const blockMatch = line.match(/^\u0000BLOCK(\d+)\u0000$/);
+        if (blockMatch) {
+          closeList();
+          html.push(blocks[Number(blockMatch[1])]);
+          continue;
+        }
+        const headingMatch = line.match(/^(#{1,3})\s+(.+)$/);
+        if (headingMatch) {
+          closeList();
+          const level = headingMatch[1].length;
+          html.push('<h' + level + '>' + formatInline(headingMatch[2]) + '</h' + level + '>');
+          continue;
+        }
+        const ulMatch = line.match(/^[-*]\s+(.+)$/);
+        if (ulMatch) {
+          if (listType !== 'ul') {
+            closeList();
+            listType = 'ul';
+            html.push('<ul>');
+          }
+          html.push('<li>' + formatInline(ulMatch[1]) + '</li>');
+          continue;
+        }
+        const olMatch = line.match(/^\d+\.\s+(.+)$/);
+        if (olMatch) {
+          if (listType !== 'ol') {
+            closeList();
+            listType = 'ol';
+            html.push('<ol>');
+          }
+          html.push('<li>' + formatInline(olMatch[1]) + '</li>');
+          continue;
+        }
+        closeList();
+        html.push('<p>' + formatInline(line) + '</p>');
+      }
+      closeList();
+      return html.join('');
+    }
+
     function appendMessage(text, cls) {
       const div = document.createElement('div');
       div.className = 'msg ' + cls;
       if (cls === 'bot') {
-        const escaped = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-        div.innerHTML = escaped.replace(/(https?:\/\/[^\s]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
+        div.innerHTML = renderMarkdown(text);
       } else {
         div.textContent = text;
       }
@@ -98,8 +188,7 @@ HTML_PAGE = r"""<!doctype html>
         if (!res.ok) {
           pending.textContent = 'Error: ' + (data.error || res.statusText);
         } else {
-          const escaped = data.answer.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-          pending.innerHTML = escaped.replace(/(https?:\/\/[^\s]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
+          pending.innerHTML = renderMarkdown(data.answer);
         }
       } catch (err) {
         pending.textContent = 'Request failed: ' + err;
