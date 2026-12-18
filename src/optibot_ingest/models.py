@@ -44,10 +44,10 @@ class LocalDocument:
 
 @dataclass(frozen=True)
 class RemoteDocument:
-    """Vector-store metadata used to compare an uploaded document."""
+    """File Search document metadata used to compare an uploaded document."""
 
     article_id: int
-    file_id: str
+    document_name: str
     content_sha256: str
     source_url: str
     source_updated_at: str

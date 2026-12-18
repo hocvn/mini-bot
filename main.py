@@ -11,12 +11,14 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 from time import monotonic
 
-from openai import OpenAI
+from dotenv import load_dotenv
+from google import genai
 
 from optibot_ingest.config import Settings
+from optibot_ingest.gemini_store import GeminiFileSearchStore
 from optibot_ingest.manifest import write_documents
 from optibot_ingest.markdown import render_document
-from optibot_ingest.openai_store import OpenAIVectorStore
+from optibot_ingest.models import Article
 from optibot_ingest.sync import sync_documents
 from optibot_ingest.zendesk import ZendeskClient
 
@@ -28,8 +30,12 @@ def main() -> int:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     started_at = monotonic()
     try:
+        load_dotenv()
         settings = Settings.from_env()
-        articles = ZendeskClient(settings.zendesk_base_url).list_articles()
+        articles = _select_articles(
+            ZendeskClient(settings.zendesk_base_url).list_articles(),
+            settings.max_articles,
+        )
         if len(articles) < settings.minimum_article_count:
             LOGGER.error(
                 "Scrape found %s articles; need at least %s",
@@ -42,10 +48,11 @@ def main() -> int:
             [render_document(article) for article in articles],
             settings.article_output_dir,
         )
-        store = OpenAIVectorStore(
-            OpenAI(api_key=settings.openai_api_key), settings.openai_vector_store_id
+        store = GeminiFileSearchStore(
+            genai.Client(api_key=settings.gemini_api_key),
+            settings.gemini_file_search_store_name,
         )
-        vector_store_id = store.ensure_store()
+        file_search_store_name = store.ensure_store()
         counts = sync_documents(local_documents, store)
         _write_json(
             settings.report_path,
@@ -53,12 +60,13 @@ def main() -> int:
                 "finished_at": datetime.now(timezone.utc).isoformat(),
                 "elapsed_seconds": round(monotonic() - started_at, 2),
                 "source_article_count": len(articles),
-                "vector_store_id": vector_store_id,
+                "file_search_store_name": file_search_store_name,
                 "counts": asdict(counts),
             },
         )
         LOGGER.info(
-            "added=%s updated=%s skipped=%s embedded_files=%s embedded_chunks=%s",
+            "store=%s added=%s updated=%s skipped=%s embedded_files=%s embedded_chunks=%s",
+            file_search_store_name,
             counts.added,
             counts.updated,
             counts.skipped,
@@ -72,6 +80,16 @@ def main() -> int:
     except Exception:
         LOGGER.exception("Ingestion failed")
         return 3
+
+
+def _select_articles(
+    articles: list[Article], max_articles: int | None
+) -> list[Article]:
+    if max_articles is None or len(articles) <= max_articles:
+        return articles
+    prioritized = [a for a in articles if "youtube" in a.title.lower()]
+    remaining = [a for a in articles if "youtube" not in a.title.lower()]
+    return (prioritized + remaining)[:max_articles]
 
 
 def _write_json(path: Path, payload: dict[str, object]) -> None:

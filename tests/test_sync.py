@@ -24,7 +24,7 @@ def _local(article_id: int, content_sha256: str, chunks: int) -> LocalDocument:
 def _remote(article_id: int, content_sha256: str) -> RemoteDocument:
     return RemoteDocument(
         article_id=article_id,
-        file_id=f"file_{article_id}",
+        document_name=f"fileSearchStores/optibot/documents/{article_id}",
         content_sha256=content_sha256,
         source_url=f"https://support.optisigns.com/hc/articles/{article_id}",
         source_updated_at="2026-01-01T00:00:00Z",
